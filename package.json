@@ -1,0 +1,54 @@
+{
+  "name": "terra-lens",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "description": "Terra Lens — a field journal for the living world. Cloudflare-native ecological photography archive.",
+  "scripts": {
+    "dev": "npm run build && node scripts/local-wrangler.mjs dev --port 8788",
+    "dev:worker": "node scripts/local-wrangler.mjs dev --port 8788",
+    "build": "tsc -b && vite build",
+    "typecheck": "tsc -b",
+    "preview": "node scripts/local-wrangler.mjs dev --port 8788",
+    "deploy": "npm run build && wrangler deploy",
+    "deploy:preview": "npm run build && wrangler deploy --config wrangler.preview.jsonc",
+    "cf-typegen": "wrangler types",
+    "db:migrate:local": "node scripts/local-wrangler.mjs d1 migrations apply DB --local",
+    "db:seed:local": "node scripts/local-wrangler.mjs d1 execute DB --local --file seeds/demo.sql",
+    "db:migrate:remote": "wrangler d1 migrations apply DB --remote",
+    "setup:local": "npm run db:migrate:local && npm run db:seed:local",
+    "provision:images": "node scripts/provision-images.mjs",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "test:server": "node scripts/test-server.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/fraunces": "^5.3.2",
+    "@fontsource-variable/manrope": "^5.3.2",
+    "jose": "^6.3.1",
+    "lucide-react": "^0.544.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.8"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261223.1",
+    "@playwright/test": "^1.55.0",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "@vitejs/plugin-react": "^5.0.0",
+    "typescript": "^5.9.0",
+    "vite": "^8.4.6",
+    "vitest": "^4.0.0",
+    "wrangler": "^4.177.0"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "workerd@1.20261217.1": true
+  }
+}

@@ -1,0 +1,12 @@
+# Local development only. Copy this file to `.dev.vars` — never commit `.dev.vars`.
+# These flags are ignored unless ENVIRONMENT=development AND the request is for localhost.
+ENVIRONMENT=development
+DEV_AUTH_BYPASS=true
+DEV_TURNSTILE_BYPASS=true
+IP_HASH_SALT=local-only-change-me
+TURNSTILE_SECRET=1x0000000000000000000000000000000AA
+BOOTSTRAP_ADMIN_EMAILS=admin@terra-lens.test
+TURNSTILE_SITE_KEY=
+TEAM_DOMAIN=
+POLICY_AUD=
+IMAGES_DELIVERY_MODE=named

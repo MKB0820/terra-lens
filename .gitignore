@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.wrangler/
+.dev.vars
+.cf-token
+.cf-token.*
+.env
+.env.*
+!.env.example
+playwright-report/
+test-results/
+blob-report/
+.research/
+*.tsbuildinfo
+*.log
+.DS_Store
+/terra-lens-project.zip

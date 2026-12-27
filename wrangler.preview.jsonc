@@ -1,0 +1,61 @@
+// READ-ONLY DEMO DEPLOYMENT CONFIG (Cloudflare account: R2 is not enabled yet).
+// This mirror of wrangler.jsonc omits the R2 bucket binding so the D1-backed
+// public archive can be deployed. Uploads / original-file archiving / Studio
+// require the full wrangler.jsonc once R2, Images paid storage and Zero Trust
+// Access have been enabled in the Cloudflare dashboard.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "terra-lens",
+  "workers_dev": true,
+  "preview_urls": false,
+  "account_id": "e814d7a3f8230c8babcb053ee3805df6",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "2026-06-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": {
+    "enabled": true
+  },
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "terra-lens-db",
+      "database_id": "1787519d-a40b-4f61-8902-7aad825961f7",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "images": {
+    "binding": "IMAGES"
+  },
+  "ratelimits": [
+    {
+      "name": "UPLOAD_RATE_LIMITER",
+      "namespace_id": "1001",
+      "simple": {
+        "limit": 5,
+        "period": 60
+      }
+    }
+  ],
+  "vars": {
+    "TURNSTILE_SITE_KEY": "0x4AAAAAAHBOqVjaXsoBSMav",
+    "TEAM_DOMAIN": "",
+    "POLICY_AUD": "",
+    "IMAGES_DELIVERY_BASE": "",
+    "IMAGE_DELIVERY_MODE": "named",
+    "UPLOAD_DAILY_LIMIT": "30",
+    "BOOTSTRAP_ADMIN_EMAILS": "",
+    "ENVIRONMENT": "production"
+  }
+  // Secrets — inject with `wrangler secret put`, never commit them:
+  //   TURNSTILE_SECRET, IP_HASH_SALT
+  //
+  // Per the Images binding docs, local `wrangler dev` uses an offline Images
+  // mock automatically. Add `"remote": true` inside `images` only when you
+  // explicitly want local development to write to your real Images account.
+}

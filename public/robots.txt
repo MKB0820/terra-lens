@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /review
+Disallow: /review/
+Disallow: /admin
+Disallow: /admin/
+Disallow: /api/
