@@ -99,6 +99,19 @@ test.describe("Museum homepage", () => {
     const hero = page.locator(".hero");
     const index = async () => Number(await hero.getAttribute("data-active-index"));
     const before = await index();
+
+    // Global carousel arrows must never hijack focused links or controls outside the hero.
+    const heroCta = page.locator(".hero__actions .hero__cta");
+    await heroCta.focus();
+    await page.keyboard.press("ArrowRight");
+    expect(await index()).toBe(before);
+    await expect(heroCta).toBeFocused();
+    const headerSearch = page.locator(".tl-search-trigger");
+    await headerSearch.focus();
+    await page.keyboard.press("ArrowRight");
+    expect(await index()).toBe(before);
+    await expect(headerSearch).toBeFocused();
+
     await page.getByRole("button", { name: "下一张精选作品" }).click();
     expect(await index()).toBe((before + 1) % 5);
     await expect(page.locator(".hero__title")).toHaveText("冷杉深处的凝视");

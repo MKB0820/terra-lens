@@ -114,6 +114,13 @@ test.describe("Hover-wheel exhibition cards", () => {
     );
     await expect(page.locator(".wheel-card.is-active .wheel-card__cta a")).toHaveAttribute("href", "/collections/beneath-the-moon");
 
+    // Arrow keys inside a card link keep native link focus and never rotate the aria-hidden slides.
+    const activeTitleLink = page.locator(".wheel-card.is-active .wheel-card__title a");
+    await activeTitleLink.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(gallery).toHaveAttribute("data-active-index", "1");
+    await expect(activeTitleLink).toBeFocused();
+
     await viewport.focus();
     await page.keyboard.press("End");
     await expect(gallery).toHaveAttribute("data-active-index", "4");

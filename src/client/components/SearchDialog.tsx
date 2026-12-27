@@ -188,11 +188,10 @@ function buildResults(data: ArchiveData | null, rawQuery: string): ResultGroup[]
 
 interface SearchDialogProps {
   open: boolean;
-  onRequestOpen: () => void;
   onClose: () => void;
 }
 
-export function SearchDialog({ open, onRequestOpen, onClose }: SearchDialogProps) {
+export function SearchDialog({ open, onClose }: SearchDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -205,18 +204,6 @@ export function SearchDialog({ open, onRequestOpen, onClose }: SearchDialogProps
   const debouncedQuery = useDebouncedValue(query, 150);
 
   useScrollLock(open);
-
-  useEffect(() => {
-    const onShortcut = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        if (open) onClose();
-        else onRequestOpen();
-      }
-    };
-    window.addEventListener("keydown", onShortcut);
-    return () => window.removeEventListener("keydown", onShortcut);
-  }, [open, onClose, onRequestOpen]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -291,6 +278,8 @@ export function SearchDialog({ open, onRequestOpen, onClose }: SearchDialogProps
   let runningIndex = -1;
   const hasQuery = query.trim().length > 0;
   const activeId = flatItems[activeIndex] ? `search-option-${listId}-${activeIndex}` : undefined;
+  const resultsVisible =
+    hasQuery && flatItems.length > 0 && !isDebouncing && !(loading && !data) && !(error && !data);
 
   return (
     <dialog
@@ -314,10 +303,10 @@ export function SearchDialog({ open, onRequestOpen, onClose }: SearchDialogProps
             placeholder="搜索作品、物种、地点或摄影师…"
             aria-label="搜索作品、物种、地点或摄影师"
             role="combobox"
-            aria-expanded="true"
-            aria-controls={listId}
+            aria-expanded={resultsVisible}
+            aria-controls={resultsVisible ? listId : undefined}
             aria-autocomplete="list"
-            aria-activedescendant={activeId}
+            aria-activedescendant={resultsVisible ? activeId : undefined}
             autoComplete="off"
             spellCheck={false}
             value={query}

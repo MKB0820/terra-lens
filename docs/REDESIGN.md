@@ -94,9 +94,9 @@
 | 命令 | 结果 |
 |---|---|
 | `npm run typecheck`（`tsc -b`，app + worker + node） | 通过 |
-| `npm run build` | 通过；最终初始 JS 334.5KB / **101.7KiB gzip**；CSS 211.2KB / **41.6KiB gzip**；路由/搜索/查看器独立按需 chunk（Explore 4.85KB gzip、Lightbox 4.67KB、SearchDialog 3.83KB、Upload 8.34KB、Admin 7.26KB…） |
-| `npm test`（Vitest） | **2 files / 27 tests 全部通过**（Worker 原有 21 + archive 6） |
-| `npm run test:e2e`（Playwright） | **43 tests 全部通过**（约 3.6 分钟）：desktop 37 + mobile 6（api 4、artwork 3、discover 3、explore 5、footer-wordmark 2、home 5、recent-gallery 2、scroll-reveal 3、studio 5、upload 1、wheel-exhibitions 4、mobile 6）；最新一轮结果见 §12 |
+| `npm run build` | 通过；最终初始 JS 335.08KB（Vite gzip **105.19KB**）；CSS 211.17KB（gzip **42.94KB**）；路由/搜索/查看器独立按需 chunk（Explore 4.86KB gzip、Lightbox 4.76KB、SearchDialog 3.77KB、Upload 8.38KB、Admin 7.26KB…） |
+| `npm test`（Vitest） | **2 files / 32 tests 全部通过**（Worker 26 + archive 6；审查修复轮新增 5 个 Worker 回归） |
+| `npm run test:e2e`（Playwright） | **45 tests 全部通过**（约 3.5 分钟）：desktop 39 + mobile 6（api 4、artwork 3、discover 3、explore 6、footer-wordmark 2、home 5、recent-gallery 2、scroll-reveal 3、studio 5、upload 2、wheel-exhibitions 4、mobile 6）；最终审查修复轮见 §13 |
 | Lint | 项目无 ESLint/其他 lint 脚本；未新增，也未声称执行 lint |
 
 E2E 覆盖：全幅 Hero/吸顶/自动播放/三种暂停/手动与键盘/触滑/reduced-motion；文案浮现中间态、返回顶部重播、跨页自动标记、表单/Studio 排除；悬停滚轮逐场、指针激活门槛、末场后继续滚页、按钮/圆点/键盘/真实链接、reduced-motion 即时；页脚 Canvas 指针移动变形、静止不抖、离开复位、非鼠标不激活、reduced-motion 静态；探索筛选/URL/历史/空态/排序/加载更多/失败重试；查看器键盘/缩放/平移/信息/焦点滚动恢复；搜索键盘/历史/清空/真实导航；专题索引/详情/缺失；作品档案/关联/分享；上传直传全链；审核/策展/拖拽/任命撤销；移动端无横向溢出、触滑、合成双指缩放、抽屉、模态菜单与触摸轮播。
@@ -112,11 +112,11 @@ E2E 覆盖：全幅 Hero/吸顶/自动播放/三种暂停/手动与键盘/触滑
 | Performance / Accessibility / Best Practices / SEO | **100 / 100 / 100 / 100** | — |
 | FCP / LCP | **1.1 s / 1.1 s** | LCP ≤2.5s，达（实验室） |
 | **CLS** | **0** | ≤0.1，达 |
-| TBT（INP 实验室代理） | **60 ms** | — |
-| Speed Index / TTI | 2.0 s / 4.4 s | 观察项 |
-| 总传输 / 请求 / 字体 | **1,215 KiB / 28 / 5** | 初始 3.18MiB/57/31 分片 |
+| TBT（INP 实验室代理） | **70 ms** | — |
+| Speed Index / TTI | 2.1 s / 4.4 s | 观察项 |
+| 总传输 / 请求 / 字体 | **1,264 KiB / 25 / 5** | 初始 3.18MiB/57/31 分片 |
 
-**Lighthouse 桌面 preset（最终构建）**：四类同样 **100 / 100 / 100 / 100**；FCP 0.3s、LCP 0.3s、TBT 0ms、CLS 0、Speed Index 0.8s、总传输 1,727 KiB。
+**Lighthouse 桌面 preset（最终构建）**：四类同样 **100 / 100 / 100 / 100**；FCP 0.3s、LCP 0.3s、TBT 0ms、CLS 0、Speed Index 0.8s、总传输 1,732 KiB / 28 请求。
 
 优化迭代（实际测量）：初始 Performance **43**、LCP **15.8s**、TBT **2,917ms**、3.18MiB/31 字体分片 → 字体子集 344KB + 移除全局 Turnstile → **89** / LCP 1.2s / TBT 440ms / 1.43MiB → 路由与搜索按需拆包 + 首页下方 `content-visibility` → **100** / TBT 30–60ms / CLS 0 / 1.38MiB → 移动端小进度段改只读 → Accessibility 96→100。第二轮追加悬停卡片后移动首屏 1.215MiB；第三轮新增新近入档横向卡片带后移动端仍四类 100，LCP 1.1s / 1.264MiB，详见 §12。
 
@@ -137,7 +137,7 @@ Lighthouse 不直接测 INP。用 Playwright + PerformanceObserver 在早先重�
 7. **身份**：生产用 Cloudflare Access（无自建账号密码表单）；本地身份切换仅 loopback dev bypass；没有注册/登录/忘记密码页。
 8. **Upload 进度是阶段条**：保留 fetch 直传阶段与 aria 状态，未用 XHR 逐字节进度；不声称精确百分比；EXIF 由用户填写，不从文件自动解析。
 9. **单页初始入口约 330KB JS（103KB gzip）**：可进一步拆 Home 或去旧 Studio 底层 CSS；当前 Lighthouse 100 已达标。
-10. **测试边界**：已测 40 E2E + 27 单元；未做真实 Safari/Firefox 实验室、多指硬件、线上 Access 交互或全站 axe 扫描。原生 `view()` 时间轴在无支持浏览器走 IntersectionObserver 回退（已实现，未在真实旧浏览器逐项 E2E）；页脚 Canvas 指针场仅在桌面精细指针/无 reduced-motion 启用，触摸与减少动态效果为静态 DOM。滚轮边界释放依赖浏览器原生 wheel 滚动；键盘/触摸没有滚轮“继续滚页”问题。
+10. **测试边界**：已测 45 E2E + 32 单元；未做真实 Safari/Firefox 实验室、多指硬件、线上 Access 交互或全站 axe 扫描。原生 `view()` 时间轴在无支持浏览器走 IntersectionObserver 回退（已实现，未在真实旧浏览器逐项 E2E）；页脚 Canvas 指针场仅在桌面精细指针/无 reduced-motion 启用，触摸与减少动态效果为静态 DOM。滚轮边界释放依赖浏览器原生 wheel 滚动；键盘/触摸没有滚轮“继续滚页”问题。
 
 ## 9. 需要后端 / 产品额外支持
 
@@ -165,8 +165,8 @@ npm run dev               # build + http://127.0.0.1:8788
 
 - 本地身份：`visitor@terra-lens.test`、`reviewer@terra-lens.test`（苏禾·审核员）、`admin@terra-lens.test`（顾清和·管理员）；页脚/移动菜单/Studio 顶部切换，仅开发 loopback 生效。
 - 页面：`/`、`/explore`、`/collections`、`/collections/south-of-the-mist-line`、`/photos/ph_egret`、`/upload`、`/review`、`/admin/featured`；未知路径为 404。
-- 验证：`npm run typecheck`、`npm test`、`npm run test:e2e`。
-- **Cloudflare**：本次重构与追加迭代均**未重新部署**；线上仍是旧版只读演示。`wrangler.preview.jsonc` 为无 R2 的只读演示配置，`npm run deploy:preview` 可更新只读 Worker；完整功能需开通 R2、Images 付费、Zero Trust 并按 README 配置后 `npm run deploy`，详见 [CLOUDFLARE_SETUP.md](./CLOUDFLARE_SETUP.md)。
+- 验证：`npm run typecheck`、`npm test`、`npm run test:e2e`（审查修复轮结果见 §13）。
+- **Cloudflare**：本次重构、追加迭代与审查修复轮均**未重新部署**；线上仍是旧版静态演示。`wrangler.preview.jsonc` 是无 R2 的兼容配置，与 `wrangler.jsonc` 共用同名 Worker `terra-lens` 和同一个 D1，**不是隔离预览环境，Worker 也没有只读模式**；`npm run deploy:preview` 会覆盖同名 Worker 配置，仅应对尚无真实数据的演示实例使用。安全预览需改 Worker 名称、使用独立 D1 与独立 workers.dev 子域。完整功能需开通 R2、Images 付费、Zero Trust 并按 README 配置后 `npm run deploy`，详见 [CLOUDFLARE_SETUP.md](./CLOUDFLARE_SETUP.md)。
 
 ## 11. 追加迭代：全站文字浮现、恢复悬停滚轮卡片、页脚指针场
 
@@ -198,7 +198,7 @@ npm run dev               # build + http://127.0.0.1:8788
 
 ### 11.4 追加后的验证与实测（第二轮结束时）
 
-- `npm run typecheck` 通过；`npm test` **27/27 通过**；`npm run test:e2e` **40/40 通过**（约 3.0 分钟；第三轮后为 43/43，见 §12）。
+- `npm run typecheck` 通过；`npm test` **27/27 通过**；`npm run test:e2e` **40/40 通过**（约 3.0 分钟；第三轮后为 43/43，见 §12；审查修复轮后为 32/32 与 45/45，见 §13）。
 - Lighthouse 13.9.1 移动端模拟：**Performance 100 / Accessibility 100 / Best Practices 100 / SEO 100**；FCP 1.1s、LCP 1.1s、TBT 60ms、CLS 0、Speed Index 2.0s、TTI 4.4s、**1,215KiB / 28 请求**。桌面 preset 同样四类 100：LCP 0.3s、TBT 0ms、CLS 0、Speed Index 0.8s、1,727KiB。新增卡片首图保持 lazy，首屏比上一版少约 163KiB。
 - 追加的滚轮/Canvas 未新增真实用户 INP 测量；§7 的 INP 探针来自早先重构构建，仍不能据此声称低端设备 INP≤200ms。Canvas 仅在指针位于大字区域时运行 rAF 并静止即停；触摸/reduced-motion 为纯 DOM。
 - 更新后的实际预览：`docs/previews/exhibitions-wheel.jpg`、`exhibitions-wheel-2.jpg`、`footer-wordmark.jpg`、`footer-hover.jpg`、`mobile-exhibitions.jpg`、`mobile-footer.jpg`、`home.jpg`、`mobile-home.jpg`。
@@ -216,7 +216,7 @@ npm run dev               # build + http://127.0.0.1:8788
   - 到最右/最左端继续滚 → 事件仍被拦截，卡片停在边界、页面也**不会**继续滚动（与上一轮本期展览“末卡交还页面”的规则不同，按本轮“停止向下/上滚动，改为横滚”的明确要求）；
   - 仅当指针移出卡片带区域后，滚轮才恢复浏览器原生纵向滚动。E2E 实测：在区域内滚轮 `scrollLeft 0→260→140→777(max)`、再次向下到 max、再滚到 0，`scrollY` 始终 1890；指针移到 (12,12) 后滚轮 → `scrollY 1890→2110`。
   - `Ctrl/Meta` 组合键不拦截（保留浏览器缩放快捷键）；若照片不足以产生横向溢出，监听直接放行让页面滚动，避免无内容可横滚时困住用户。
-- **控制与无障碍**：上一张/下一张按钮（DOM 在滚动容器之前、视觉在其下方；44×44；边界 `aria-disabled` 保留焦点不丢焦点）；`pendingTargetRef` 让快速点击从待定目标累加，滚轮会取消待定滚动。底部细进度轨 `scaleX(scrollLeft/maxScroll)` 与提示“悬停此处 · 滚轮横览 / 左右滑动翻阅”。滚动容器 `tabIndex=0`、`:focus-visible` 琥珀描边、`touch-action:pan-x`；焦点在容器本身时 `←/→` 步进一张、`Home/End` 到两端，仅当 `event.target === event.currentTarget` 且无修饰键，卡片内链接/按钮的键盘行为不被拦截。`scrollend` 后在 `role=status` 播报可见范围（重叠 ≥30% 才计入，所以 3 张主卡 + 2 张仅边缘露出时不会报成 4–5 张）；不支持 `scrollend` 用 160ms 防抖回退。`role=region + aria-roledescription=carousel`，每张卡片 `role=group + aria-roledescription=slide` + 中文位置标签。触摸设备原生横向滚动 + `scroll-snap-type:x mandatory`，无 hover 依赖；`prefers-reduced-motion` 按钮即时滚动、rail 无 transition、封面无 hover 放大。
+- **控制与无障碍**：上一张/下一张按钮（DOM 在滚动容器之前、视觉在其下方；44×44；边界 `aria-disabled` 保留焦点不丢焦点）；`pendingTargetRef` 让快速点击从待定目标累加，滚轮、指针/触摸按下或目标已在当前位置（不会触发 `scrollend` 的无效操作）都会清空待定滚动，避免后续按钮从旧位置起算。底部细进度轨 `scaleX(scrollLeft/maxScroll)` 与提示“悬停此处 · 滚轮横览 / 左右滑动翻阅”。滚动容器 `tabIndex=0`、`:focus-visible` 琥珀描边、`touch-action:pan-x pan-y`（允许从卡片带起手的纵向翻页）；焦点在容器本身时 `←/→` 步进一张、`Home/End` 到两端，仅当 `event.target === event.currentTarget` 且无修饰键，卡片内链接/按钮的键盘行为不被拦截。`scrollend` 后在 `role=status` 播报可见范围（重叠 ≥30% 才计入，所以 3 张主卡 + 2 张仅边缘露出时不会报成 4–5 张）；不支持 `scrollend` 用 160ms 防抖回退。`role=region + aria-roledescription=carousel`，每张卡片 `role=group + aria-roledescription=slide` + 中文位置标签。触摸设备原生横向滚动 + `scroll-snap-type:x mandatory`，无 hover 依赖；`prefers-reduced-motion` 按钮即时滚动、rail 无 transition、封面无 hover 放大。
 - **卡片文字稳定性**：`新近入档` 的区块标题、说明与引导文案仍参与全站纵向滚动浮现；但卡片内部的标题/物种/摄影师/查看档案**不参与** `.tl-scroll-text`，保持始终完整可读。原因：卡片说明区位于视口下缘时，纵向 view 时间轴会让底部文字半透明并向下位移最多 26px，被固定卡片高度裁切；横向滚动不会推进纵向时间轴，会使用户在横览时看到残缺文案。移除后截图中“摄影 / 查看档案”完整可见。
 
 ### 12.2 涉及文件
@@ -224,15 +224,59 @@ npm run dev               # build + http://127.0.0.1:8788
 - 新增：`src/client/components/RecentGallery.tsx`、`tests/e2e/recent-gallery.spec.ts`、`docs/previews/recent-gallery.jpg`、`recent-gallery-scrolled.jpg`、`mobile-recent.jpg`。
 - 修改：`src/client/pages/HomePage.tsx`（新近入档区接入 `RecentGallery`，删除旧 PhotoCard 拼贴、说明文案增加横滚提示）、`src/client/styles/public.css`（新增新卡片/控制/骨架/响应式/reduced-motion 规则；旧 `.recent-spread` 保留未用）、`tests/e2e/home.spec.ts`、`tests/e2e/scroll-reveal.spec.ts`、`tests/e2e/mobile.spec.ts`、`tests/e2e/footer-wordmark.spec.ts`（仅将 Canvas 复位抗锯齿容差从 <300px 调为 <900px；全量重复运行时曾出现 318px 的栅格化舍入差异，hover/rest 对比与能量复位断言未放宽）、`README.md`、`docs/DESIGN.md`、本报告。
 
-### 12.3 验证与实测（最终构建）
+### 12.3 验证与实测（第三轮结束时）
 
-- `npm run typecheck` 通过；`npm test` **27/27 通过**；`npm run test:e2e` **43/43 通过**（约 3.6 分钟；desktop 37 + mobile 6）。
+- `npm run typecheck` 通过；`npm test` **27/27 通过**；`npm run test:e2e` **43/43 通过**（约 3.6 分钟；desktop 37 + mobile 6；最终审查修复轮为 32/32 与 45/45，见 §13）。
 - 新增 `recent-gallery.spec.ts` 2 个桌面 E2E：
   1. 五张卡片宽高一致（400×421）、顶线一致、画框比例 1.5、水平排列间距一致；横向滚动区 `scrollWidth 2096 > clientWidth 1319`；悬停区域内向下/向上滚轮仅改变 `scrollLeft`，`scrollY` 不变；到最右/最左继续滚仍不滚页面；指针移出后滚轮恢复页面滚动。
   2. 初始上一张 `aria-disabled=true`；点击下一张后 `scrollLeft≈424`，上一张启用，状态播报“当前显示第 2 至 4 张，共 5 张”；再点下一张到 max 777、下一张 `aria-disabled=true` 且按钮保持焦点，状态“第 3 至 5 张”；聚焦卡片带 `Home → 0`、`→` 步进一张、`End → max`、`Home → 0`；整卡链接真实跳转到 `/photos/ph_gull`《浮木上的歇脚》。
 - `mobile.spec.ts` 新增第 6 个移动 E2E：五张移动卡片均为 300×345、同一顶线，`overflow-x:auto`、`scroll-snap-type:x mandatory`、`scrollWidth>clientWidth×3`；触摸等价横向滚动生效并启用上一张；箭头步进后回退向右/左；页面无横向溢出；触摸端提示显示而鼠标提示隐藏。
 - `home.spec.ts` 与 `scroll-reveal.spec.ts` 已适配新 DOM 并回归通过。
-- **Lighthouse 13.9.1 最终构建（本机 Wrangler Dev + Chrome 无头）移动模拟**（Slow 4G、4× CPU）：**Performance 100 / Accessibility 100 / Best Practices 100 / SEO 100**；FCP 1.1s、**LCP 1.1s**、**TBT 60ms**、**CLS 0**、Speed Index 2.2s、TTI 4.4s、总传输 **1,264 KiB / 25 请求**。
-- **Lighthouse 桌面 preset**：四类 **100 / 100 / 100 / 100**；FCP 0.4s、LCP 0.4s、TBT 0ms、CLS 0、Speed Index 0.8s、总传输 1,732 KiB。首屏仍不含卡片图片（5 张均 lazy，进入区域才加载），四类满分保持。
-- 构建体积：初始 JS 334.5KB（**101.7KiB gzip**，+约 1.9KB gzip 来自 RecentGallery 逻辑）、CSS 211.2KB（**41.6KiB gzip**）。仍无 lint 脚本；无真实用户字段 INP 数据；滚动横滚在两端持续拦截是明确的产品选择，若后续希望“到尽头再纵向滚页”可在边界返回而不 `preventDefault`（与本期展览同款处理）。
+- **Lighthouse 13.9.1 第三轮构建（本机 Wrangler Dev + Chrome 无头）移动模拟**（Slow 4G、4× CPU）：**Performance 100 / Accessibility 100 / Best Practices 100 / SEO 100**；FCP 1.1s、**LCP 1.1s**、**TBT 60ms**、**CLS 0**、Speed Index 2.2s、TTI 4.4s、总传输 **1,264 KiB / 25 请求**；审查修复后重测 TBT 70ms / Speed Index 2.1s，其余四类仍 100（§13）。
+- **Lighthouse 桌面 preset（第三轮构建）**：四类 **100 / 100 / 100 / 100**；FCP 0.4s、LCP 0.4s、TBT 0ms、CLS 0、Speed Index 0.8s、总传输 1,732 KiB；审查修复后重测 LCP 0.3s。首屏仍不含卡片图片（5 张均 lazy，进入区域才加载），四类满分保持。
+- 构建体积（第三轮）：初始 JS 334.5KB（**101.7KiB gzip**，+约 1.9KB gzip 来自 RecentGallery 逻辑）、CSS 211.2KB（**41.6KiB gzip**）；审查修复后为 335.08KB（gzip 105.19KB）/ 211.17KB（gzip 42.94KB），见 §13。仍无 lint 脚本；无真实用户字段 INP 数据；滚动横滚在两端持续拦截是明确的产品选择，若后续希望“到尽头再纵向滚页”可在边界返回而不 `preventDefault`（与本期展览同款处理）。
 - 更新后的预览：`docs/previews/recent-gallery.jpg`（桌面初始）、`recent-gallery-scrolled.jpg`（悬停滚轮横滚后，可见 02–04 卡片）、`mobile-recent.jpg`（移动端首张 + 下一张露出 + 左右滑动提示）。
+
+## 13. 代码审查与修复（2026-12-27）
+
+对前端交互/无障碍与 Worker 请求安全边界做静态审查，并对修复项补充单元/E2E 回归；未改变现有 API 路由、数据结构与设计方向。
+
+### 13.1 前端交互、无障碍与状态修复
+
+- **新近入档卡片带**（`RecentGallery.tsx` / `public.css`）：`scrollToLeft` 对“目标已在当前位置”的无效操作立即清空 `pendingTargetRef`（不会触发 `scrollend`）；指针/触摸按下与 `scrollend` 160ms 回退定时器也会清空待定目标。修复在起点误点禁用的“上一张”后原生滑动、再点“下一张”时以旧目标 0 为基准而跳错/不动。`touch-action` 由 `pan-x` 改为 `pan-x pan-y`，手指落在卡片带时仍可纵向翻页。移动 E2E 断言 computed `touchAction` 含两轴，并在原生 `scrollLeft` 变化后、`scrollend` 前同步点击“下一张”验证从实际位置累加。
+- **全站 Hero 键盘**（`HeroCarousel.tsx`）：全局 ←/→ 不再从链接、输入框、`summary`、`contenteditable` 或 Hero 之外的已聚焦控件抢走按键；Hero 内部按钮/进度条聚焦时仍能切图。E2E 在手动控制前聚焦 Hero CTA 与页头搜索按钮，按 ArrowRight 断言索引不变、焦点保留。
+- **本期展览键盘**（`WheelExhibitions.tsx`）：方向键/Home/End 仅在 viewport 自身持有焦点时处理（`event.target === event.currentTarget`）；卡片内标题/CTA 链接保留原生键盘行为，避免切页后焦点落入 `aria-hidden` 卡片。E2E 增加激活卡片标题链接按 ArrowRight 不切页的断言。
+- **搜索弹窗**（`SiteHeader.tsx` / `SearchDialog.tsx`）：懒加载弹窗首次打开后保持挂载，用 `open` prop 驱动原生 `dialog.showModal()/close()`，关闭后由浏览器把焦点还给打开前元素；X、遮罩、输入框 Esc 与快捷键关闭路径统一。移除 `SearchDialog` 内与 `SiteHeader` 重复的 Ctrl+K 监听，避免关闭时互相抵消的竞态；头部按钮/移动菜单入口统一 `openSearch`，移动菜单 kbd 使用平台对应的 `shortcutLabel`。搜索输入仅在结果列表真正渲染时设置 `aria-expanded=true`、`aria-controls` 与 `aria-activedescendant`。E2E 将“关闭即卸载”断言改为“保持挂载且 `open=false`”，并验证 X 与 Esc 关闭后焦点回到头部搜索按钮。
+- **全屏查看器**（`Lightbox.tsx`）：分享/复制统一使用规范作品 URL（`${origin}/photos/${id}`），修复从 `/explore` 打开查看器时兜底复制探索页地址；图片加载状态重置与相邻图预载拆为两个 effect，仅当打开状态或当前照片变化时重置 `imageState`，父组件刷新传入新 `photos` 数组不会把已加载 `<img>` 重置为 loading。E2E 屏蔽 Web Share/Clipboard API，断言 `execCommand("copy")` fallback 写入的是 `/photos/ph_gull` 而非 `/explore`。
+- **上传尺寸探测**（`UploadPage.tsx`）：每次接受文件/清空递增 `fileProbeRef` token；延迟的 `createImageBitmap` 或 `<img>` 回调仅在 token 仍匹配时写入尺寸，避免连续选图 A→B 后旧探测覆盖新尺寸。
+- **站点配置错误**（`SiteContext.tsx`）：共享 `error` 拆为 `configError` / `meError`，`/api/me` 成功不再清掉 `/api/config` 失败，上传页稳定显示站点配置载入失败。E2E 拦截 `/api/config` 返回 500，确认身份成功后告警仍在。
+- **回退项**：曾尝试 `html { scrollbar-gutter: stable; }` 防止模态锁滚动时内容横移，但实测会使 1440px 首页 Hero 变为 1430px，破坏满幅布局，已完整回退。
+
+### 13.2 Worker、配置与文档修复
+
+- **请求体流式上限**（`http.ts`）：`readJson` 改用 `readBoundedText` 逐块累计字节；超过 `maxBytes` 立即 `reader.cancel()` 并抛出 413 `PAYLOAD_TOO_LARGE`，不再把超大 chunked 请求全量读入内存；保留 Content-Type、Content-Length 预检与空体 400 `INVALID_JSON`。单测覆盖多 chunk UTF-8 JSON、无 Content-Length 的超限流取消、空体与声明超限。
+- **完整 Origin 比较**（`http.ts`）：`assertSameOrigin` 比较完整 origin（协议 + 主机 + 端口），拒绝 `http://` 与 `https://` 混用等 scheme mismatch；保留 `Sec-Fetch-Site: cross-site` 拒绝。单测覆盖同源、scheme 不同、域后缀伪装、非法 Origin 与跨站。
+- **Access JWT 必需 `exp`**（`auth.ts`）：`jwtVerify` 增加 `requiredClaims: ["exp"]`，明确拒绝无过期时间的签名 token；单测通过 `SignJWT` 省略 `exp` 验证 401 `INVALID_ACCESS_TOKEN`。
+- **confirm 重复/故障区分**（`uploads.ts`）：插入改为 `INSERT ... ON CONFLICT(image_id) DO NOTHING`，以 D1 `result.meta.changes` 判断：0 行返回 409 `PHOTO_ALREADY_CONFIRMED`；数据库异常返回 500 `PHOTO_INSERT_FAILED`，不再把其他数据库错误误报为重复确认；保留原有预查、归属与输入校验。
+- **兼容预览配置警示**（`wrangler.preview.jsonc` / `README.md` / `docs/CLOUDFLARE_SETUP.md` / `docs/SECURITY.md`）：明确该配置与 `wrangler.jsonc` 共用 Worker 名 `terra-lens`、同一 D1 与 workers.dev 路由，不是隔离预览、Worker 没有只读模式，`deploy:preview` 会覆盖同名 Worker；安全预览必须使用独立 Worker 名、独立 D1 与独立子域。
+
+### 13.3 最终验证结果
+
+- `npm run typecheck`（app + worker + node）通过；`npm run build` 通过。最终初始 JS 335.08KB（Vite gzip 105.19KB）、CSS 211.17KB（gzip 42.94KB）；Explore/SearchDialog/Lightbox 等按需 chunk 保持不变。
+- `npm test`：**2 files / 32 tests 全部通过**（Worker 26 + archive 6；新增 5 个 Worker 回归）。
+- `npm run test:e2e`：**45 tests 全部通过**（约 3.5 分钟；desktop 39 + mobile 6）。新增 2 个 E2E（探索分享 fallback、上传配置错误保留），其余为原有搜索/键盘/画廊/移动/Worker 边界用例的回归断言。
+- Lighthouse 13.9.1 最终构建（本机 Wrangler Dev + Chrome 无头，干净 demo seed）：
+  - 移动模拟：**Performance 100 / Accessibility 100 / Best Practices 100 / SEO 100**；FCP 1.1s、LCP 1.1s、TBT 70ms、CLS 0、Speed Index 2.1s、TTI 4.4s、总传输 **1,264 KiB / 25 请求**。
+  - 桌面 preset：**100 / 100 / 100 / 100**；FCP 0.3s、LCP 0.3s、TBT 0ms、CLS 0、Speed Index 0.8s、总传输 **1,732 KiB / 28 请求**。
+- `npm audit --omit=dev`：0 vulnerabilities。项目无 lint 脚本，未声称执行 lint。
+- 本地预览运行于 `http://127.0.0.1:8788`；测试与 Lighthouse 使用的本地 D1 已重新 seed 回演示档案。
+
+### 13.4 残余风险与本轮未改项
+
+1. **兼容预览配置未真正隔离**：`wrangler.preview.jsonc` 仍共用同名 Worker 与 D1，本轮只修正文档与配置头注释；安全预览需要实际修改 `name`、D1 绑定和 workers.dev 子域。
+2. **限流顺序与 confirm**：Turnstile 在 `UPLOAD_RATE_LIMITER` 之前，且限流只覆盖 `/api/upload-url`，confirm 无独立限流；为不改变现有配额/速率语义与测试，本轮未重排或新增限流器。高流量部署建议提前边缘限流并为 confirm 增加独立规则。
+3. **匿名上传确认归属**：匿名用户统一为 `usr_guest`，依赖高熵 `imageId` 不公开；任何同时获得 `imageId` 与直传 URL 的人理论上可抢先 confirm。彻底修复需要服务端一次性 nonce 与表结构迁移，本轮未改。
+4. **预审图片 URL 可访问**：Images 直传 `requireSignedURLs: false`，预审/未通过图片的投递 URL 持有者可直接访问（不进入公开 API）；若需严格保密预审素材，应改为签名 URL 并调整展示链路。
+5. **部署变量仍为空**：两个 wrangler 配置的 `TEAM_DOMAIN`、`POLICY_AUD`、`IMAGES_DELIVERY_BASE` 与 `BOOTSTRAP_ADMIN_EMAILS` 当前为空；部署前必须填写后才能启用 Access、生产图片投递与管理员引导。
+6. **本地旁路边界**：dev bypass 依赖 loopback hostname + `ENVIRONMENT=development` + `DEV_*_BYPASS=true`，生产配置未设置这些变量；本轮未改，部署时不要把任何 `DEV_*` 写入生产 vars。
+7. **自动化覆盖边界**：上传尺寸 token 竞态由代码审查确认，未加专门 E2E；`scrollbar-gutter` 方案因布局回归已回退，未纳入最终 CSS。未做真实 Safari/Firefox、多指硬件、线上 Access 交互或全站 axe 扫描；Lighthouse 数据为实验室合成结果，不是线上真实用户字段。

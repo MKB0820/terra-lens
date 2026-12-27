@@ -2,6 +2,20 @@ import { expect, test } from "@playwright/test";
 import { devHeaders } from "./helpers";
 
 test.describe("Upload page", () => {
+  test("a failed site config stays visible after identity succeeds", async ({ page }) => {
+    await page.route("**/api/config", (route) =>
+      route.fulfill({
+        status: 500,
+        contentType: "application/json",
+        body: JSON.stringify({ error: { code: "CONFIG_UNAVAILABLE", message: "站点配置暂时不可用" } }),
+      }),
+    );
+    await page.goto("/upload", { waitUntil: "networkidle" });
+    await expect(page.locator(".upload-form")).toBeVisible();
+    await expect(page.locator(".form-alert[role=alert]")).toContainText("站点配置载入失败：站点配置暂时不可用");
+    await expect(page.locator("#upload-title")).toBeVisible();
+  });
+
   test("Turnstile-aware direct upload writes a pending record and resets the form", async ({
     page,
     request,

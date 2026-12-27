@@ -207,12 +207,14 @@ export async function handleConfirmPhoto(
   const photoId = randomId("ph");
   const createdAt = nowIso();
 
+  let inserted = 0;
   try {
-    await env.DB.prepare(
+    const result = await env.DB.prepare(
       `INSERT INTO photos
          (id, user_id, collection_id, r2_key, image_id, title, species_name, location,
           shot_at, exif_json, width, height, status, created_at)
-       VALUES (?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`,
+       VALUES (?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)
+       ON CONFLICT(image_id) DO NOTHING`,
     )
       .bind(
         photoId,
@@ -229,9 +231,13 @@ export async function handleConfirmPhoto(
         createdAt,
       )
       .run();
+    inserted = result.meta?.changes ?? 0;
   } catch (error) {
     console.error("[terra-lens] photo confirm insert failed", error);
-    throw new ApiError(409, "PHOTO_ALREADY_CONFIRMED", "这张照片无法重复确认，请刷新后重试。");
+    throw new ApiError(500, "PHOTO_INSERT_FAILED", "提交记录写入失败，请稍后重试。");
+  }
+  if (inserted === 0) {
+    throw new ApiError(409, "PHOTO_ALREADY_CONFIRMED", "这张照片已经提交过审核。");
   }
 
   ctx.waitUntil(archiveOriginalToR2(env, input.imageId, photoId));

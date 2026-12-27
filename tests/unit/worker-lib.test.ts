@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import type { Env } from "../../src/worker/env";
-import { ApiError } from "../../src/worker/http";
+import { ApiError, assertSameOrigin, readJson } from "../../src/worker/http";
 import { buildImageUrls } from "../../src/worker/images";
 import { verifyAccessJwt, getBootstrapAdmins, isLocalHostname } from "../../src/worker/auth";
 import { verifyTurnstile } from "../../src/worker/turnstile";
@@ -23,6 +23,92 @@ const baseEnv = {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+describe("request helpers", () => {
+  const endpoint = "https://terra-lens.example.org/api/test";
+
+  it("parses a JSON body delivered across multiple stream chunks", async () => {
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(encoder.encode('{"title":"'));
+        controller.enqueue(encoder.encode("晨雾"));
+        controller.enqueue(encoder.encode('","count":3}'));
+        controller.close();
+      },
+    });
+    const request = new Request(endpoint, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: stream,
+      duplex: "half",
+    } as RequestInit);
+    await expect(readJson(request)).resolves.toEqual({ title: "晨雾", count: 3 });
+  });
+
+  it("cancels oversized chunked bodies without a Content-Length header", async () => {
+    let cancelled = false;
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (let index = 0; index < 8; index += 1) controller.enqueue(new Uint8Array(16));
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+    const request = new Request(endpoint, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: stream,
+      duplex: "half",
+    } as RequestInit);
+    expect(request.headers.get("content-length")).toBeNull();
+    await expect(readJson(request, 32)).rejects.toMatchObject({ status: 413, code: "PAYLOAD_TOO_LARGE" });
+    expect(cancelled).toBe(true);
+  });
+
+  it("keeps the empty-body and declared-oversize checks", async () => {
+    const empty = new Request(endpoint, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+    });
+    await expect(readJson(empty)).rejects.toMatchObject({ status: 400, code: "INVALID_JSON" });
+    const declared = new Request(endpoint, {
+      method: "POST",
+      headers: { "content-type": "application/json", "content-length": "9999" },
+    });
+    await expect(readJson(declared, 64)).rejects.toMatchObject({ status: 413, code: "PAYLOAD_TOO_LARGE" });
+  });
+
+  it("compares the complete origin including scheme and rejects cross-site writes", () => {
+    expect(() =>
+      assertSameOrigin(
+        new Request(endpoint, { method: "POST", headers: { origin: "https://terra-lens.example.org" } }),
+      ),
+    ).not.toThrow();
+    expect(() =>
+      assertSameOrigin(
+        new Request(endpoint, { method: "POST", headers: { origin: "http://terra-lens.example.org" } }),
+      ),
+    ).toThrowError(expect.objectContaining({ status: 403, code: "ORIGIN_MISMATCH" }));
+    expect(() =>
+      assertSameOrigin(
+        new Request(endpoint, {
+          method: "POST",
+          headers: { origin: "https://terra-lens.example.org.evil.example" },
+        }),
+      ),
+    ).toThrowError(expect.objectContaining({ status: 403, code: "ORIGIN_MISMATCH" }));
+    expect(() =>
+      assertSameOrigin(new Request(endpoint, { method: "POST", headers: { origin: "not a url" } })),
+    ).toThrowError(expect.objectContaining({ status: 403, code: "INVALID_ORIGIN" }));
+    expect(() =>
+      assertSameOrigin(
+        new Request(endpoint, { method: "POST", headers: { "sec-fetch-site": "cross-site" } }),
+      ),
+    ).toThrowError(expect.objectContaining({ status: 403, code: "CROSS_SITE_REQUEST" }));
+  });
 });
 
 describe("Cloudflare Images delivery URLs", () => {
@@ -252,6 +338,7 @@ describe("Cloudflare Access JWT validation", () => {
     audience: string;
     email?: string;
     expiresIn?: string | number;
+    omitExpiration?: boolean;
   }) {
     const { publicKey, privateKey } = await generateKeyPair("RS256", { extractable: true });
     const jwk = await exportJWK(publicKey);
@@ -260,13 +347,13 @@ describe("Cloudflare Access JWT validation", () => {
       Response.json({ keys: [{ ...jwk, kid, alg: "RS256", use: "sig" }] }),
     );
     vi.stubGlobal("fetch", jwksFetch);
-    const token = await new SignJWT({ email: options.email ?? "reviewer@example.org", name: "苏禾" })
+    const jwt = new SignJWT({ email: options.email ?? "reviewer@example.org", name: "苏禾" })
       .setProtectedHeader({ alg: "RS256", kid })
       .setIssuer(options.issuer)
       .setAudience(options.audience)
-      .setIssuedAt()
-      .setExpirationTime(options.expiresIn ?? "5m")
-      .sign(privateKey);
+      .setIssuedAt();
+    if (!options.omitExpiration) jwt.setExpirationTime(options.expiresIn ?? "5m");
+    const token = await jwt.sign(privateKey);
     return { token, jwksFetch };
   }
 
@@ -298,6 +385,18 @@ describe("Cloudflare Access JWT validation", () => {
       issuer,
       audience: "aud-123",
       expiresIn: Math.floor(Date.now() / 1000) - 60,
+    });
+    await expect(
+      verifyAccessJwt(token, { TEAM_DOMAIN: issuer, POLICY_AUD: "aud-123" } as Env),
+    ).rejects.toMatchObject({ status: 401, code: "INVALID_ACCESS_TOKEN" });
+  });
+
+  it("rejects signed tokens that omit the exp claim", async () => {
+    const issuer = `https://team-no-exp-${Date.now()}.cloudflareaccess.com`;
+    const { token } = await makeSignedToken({
+      issuer,
+      audience: "aud-123",
+      omitExpiration: true,
     });
     await expect(
       verifyAccessJwt(token, { TEAM_DOMAIN: issuer, POLICY_AUD: "aud-123" } as Env),

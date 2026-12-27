@@ -24,6 +24,9 @@ export function SiteHeader() {
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  // Load the lazy palette once, then keep it mounted while closed so its native
+  // <dialog> can run close() and restore focus to the opener.
+  const [searchMounted, setSearchMounted] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
 
@@ -38,6 +41,16 @@ export function SiteHeader() {
 
   useScrollLock(menuOpen);
 
+  const openSearch = useCallback(() => {
+    setSearchMounted(true);
+    setSearchOpen(true);
+  }, []);
+
+  const toggleSearch = useCallback(() => {
+    setSearchMounted(true);
+    setSearchOpen((value) => !value);
+  }, []);
+
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 60);
     onScroll();
@@ -49,12 +62,12 @@ export function SiteHeader() {
     const onShortcut = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === "k") {
         event.preventDefault();
-        setSearchOpen((value) => !value);
+        toggleSearch();
       }
     };
     window.addEventListener("keydown", onShortcut);
     return () => window.removeEventListener("keydown", onShortcut);
-  }, []);
+  }, [toggleSearch]);
 
   const closeMenu = useCallback(() => {
     const dialog = dialogRef.current;
@@ -82,7 +95,7 @@ export function SiteHeader() {
 
   const openSearchFromMenu = () => {
     closeMenu();
-    window.setTimeout(() => setSearchOpen(true), 0);
+    window.setTimeout(openSearch, 0);
   };
 
   const solid = !isHome || scrolled || menuOpen;
@@ -122,7 +135,7 @@ export function SiteHeader() {
               className="tl-search-trigger"
               aria-label="搜索影像、物种、地点与摄影师"
               aria-haspopup="dialog"
-              onClick={() => setSearchOpen(true)}
+              onClick={openSearch}
             >
               <Search size={16} aria-hidden="true" />
               <span className="tl-search-trigger__label">搜索</span>
@@ -169,7 +182,7 @@ export function SiteHeader() {
           <button type="button" className="tl-mobile-search" onClick={openSearchFromMenu}>
             <Search size={18} aria-hidden="true" />
             <span>搜索作品、物种、地点与摄影师</span>
-            <kbd>⌘K</kbd>
+            <kbd>{shortcutLabel}</kbd>
           </button>
 
           <nav className="tl-mobile-nav" aria-label="移动端主导航">
@@ -219,11 +232,10 @@ export function SiteHeader() {
         </div>
       </dialog>
 
-      {searchOpen && (
+      {searchMounted && (
         <Suspense fallback={null}>
           <SearchDialog
             open={searchOpen}
-            onRequestOpen={() => setSearchOpen(true)}
             onClose={() => setSearchOpen(false)}
           />
         </Suspense>

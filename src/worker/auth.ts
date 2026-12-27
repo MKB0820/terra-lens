@@ -91,6 +91,7 @@ export async function verifyAccessJwt(token: string, env: Env): Promise<{
       issuer,
       audience,
       algorithms: ["RS256"],
+      requiredClaims: ["exp"],
     });
     if (typeof payload.email !== "string" || !payload.email) {
       throw new Error("Access token has no email claim");

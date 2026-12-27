@@ -153,6 +153,38 @@ test.describe("Explore — the living archive", () => {
     await expect.poll(async () => page.evaluate(() => (document.activeElement as HTMLElement | null)?.getAttribute("aria-label") ?? "")).toContain("全屏查看《浮木上的歇脚》");
   });
 
+  test("viewer share falls back to copying the canonical photo URL, not the explore page URL", async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, "share", { value: undefined, configurable: true });
+      try {
+        Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true });
+      } catch {
+        // Newer Chromium builds may hold clipboard on the prototype; the test below reports that distinctly.
+      }
+      Object.defineProperty(document, "execCommand", {
+        configurable: true,
+        value: (command: string) => {
+          if (command !== "copy") return false;
+          // The open modal <dialog> keeps focus trapped, so the temporary textarea
+          // appended to <body> is selected but is not necessarily document.activeElement.
+          const field = document.querySelector("textarea");
+          (window as unknown as { __copied?: string }).__copied =
+            field instanceof HTMLTextAreaElement ? field.value : "";
+          return true;
+        },
+      });
+    });
+    await gotoExplore(page);
+    await page.locator(".plate-card__zoom").first().click();
+    const dialog = page.locator(".tl-lightbox");
+    await expect(dialog).toHaveJSProperty("open", true);
+    await page.getByRole("button", { name: "分享作品" }).click();
+    await expect(page.locator(".lb-toast")).toContainText("链接已复制");
+    expect(await page.evaluate(() => (window as unknown as { __copied?: string }).__copied)).toBe(
+      "http://127.0.0.1:8788/photos/ph_gull",
+    );
+  });
+
   test("an image request failure shows a recoverable placeholder and retry restores the photo", async ({ page }) => {
     let blocked = false;
     await page.route("**/demo/gull-*", async (route) => {

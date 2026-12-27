@@ -55,7 +55,10 @@ export function SiteProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<MeResponse | null>(null);
   const [configLoading, setConfigLoading] = useState(true);
   const [meLoading, setMeLoading] = useState(true);
-  const [error, setError] = useState<Error | null>(null);
+  // Config and identity are independent requests: a successful /api/me must
+  // never erase a config failure that the upload form needs to surface.
+  const [configError, setConfigError] = useState<Error | null>(null);
+  const [meError, setMeError] = useState<Error | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -63,10 +66,11 @@ export function SiteProvider({ children }: { children: ReactNode }) {
       .then((payload) => {
         if (cancelled) return;
         setConfig(payload);
+        setConfigError(null);
       })
       .catch((reason: unknown) => {
         if (cancelled) return;
-        setError(reason instanceof Error ? reason : new Error("站点配置载入失败"));
+        setConfigError(reason instanceof Error ? reason : new Error("站点配置载入失败"));
       })
       .finally(() => {
         if (!cancelled) setConfigLoading(false);
@@ -79,15 +83,16 @@ export function SiteProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let cancelled = false;
     setMeLoading(true);
+    setMeError(null);
     fetchMe(studio)
       .then((payload) => {
         if (cancelled) return;
         setMe(payload);
-        setError(null);
+        setMeError(null);
       })
       .catch((reason: unknown) => {
         if (cancelled) return;
-        setError(reason instanceof Error ? reason : new Error("身份信息载入失败"));
+        setMeError(reason instanceof Error ? reason : new Error("身份信息载入失败"));
       })
       .finally(() => {
         if (!cancelled) setMeLoading(false);
@@ -100,6 +105,7 @@ export function SiteProvider({ children }: { children: ReactNode }) {
   const refreshMe = useCallback(async () => {
     try {
       setMe(await fetchMe(isStudioPath(window.location.pathname)));
+      setMeError(null);
     } catch {
       // Preserve the last known identity; studio pages surface their own errors.
     }
@@ -115,11 +121,11 @@ export function SiteProvider({ children }: { children: ReactNode }) {
       config,
       me,
       loading: configLoading || meLoading,
-      error,
+      error: configError ?? meError,
       refreshMe,
       switchDevIdentity,
     }),
-    [config, me, configLoading, meLoading, error, refreshMe, switchDevIdentity],
+    [config, me, configLoading, meLoading, configError, meError, refreshMe, switchDevIdentity],
   );
 
   return <SiteContext.Provider value={value}>{children}</SiteContext.Provider>;

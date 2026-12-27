@@ -319,6 +319,7 @@ wrangler deploy
 - `wrangler d1 create terra-lens-db` 必须在第一次 `migrations apply` 前执行，并把返回的 `database_id` 写入 `wrangler.jsonc`。
 - `wrangler r2 bucket create terra-lens-uploads` 只需执行一次；若 bucket 已存在会返回冲突，可忽略。
 - `npm run deploy` 等于 `npm run build && wrangler deploy`，不会自动应用远端迁移或注入 secret。
+- [`wrangler.preview.jsonc`](../wrangler.preview.jsonc) 是无 R2 的兼容配置，**不是隔离的预览环境**：它与 `wrangler.jsonc` 使用相同的 Worker 名 `terra-lens`、同一个 D1 数据库和同一个 workers.dev 路由，Worker 也没有只读模式，`npm run deploy:preview` 会覆盖同名 Worker 的配置。需要安全预览时，请使用独立的 Worker `name`、独立的 D1 数据库与独立的 workers.dev 子域；不要在含真实数据的生产 Worker 上运行 `deploy:preview`。
 - 为 Worker 绑定 Custom Domain（Dashboard → Workers → terra-lens → Settings → Domains & Routes → Add Custom Domain，或按需写 `routes`）；Access 的 Self-hosted 路径要求该域名在 Cloudflare Zone 中。
 - 部署后在 Worker 的 **Settings → Variables and Secrets** 核对全部 vars/secrets 已生效（`wrangler.jsonc` vars 会在 deploy 时覆盖同名远端 vars；在 Dashboard 手工加的变量请同步回 `wrangler.jsonc`，以免下次 deploy 被清掉）。
 - 建议开启 Workers Observability（配置已启用 `"observability": {"enabled": true}`），在 Workers Logs 查看 API 异常与 `[terra-lens]` 日志。

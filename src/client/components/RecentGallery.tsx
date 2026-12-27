@@ -95,6 +95,13 @@ export function RecentGallery({ photos }: { photos: PhotoDTO[] }) {
     if (!metrics) return;
     const { viewport, max } = metrics;
     const target = clamp(left, 0, max);
+    if (Math.abs(target - viewport.scrollLeft) < 1) {
+      // No scroll movement means no `scrollend` will arrive; do not leave a
+      // stale pending target that would mis-base the next arrow click after
+      // the user scrolls the strip by touch/keyboard in the meantime.
+      pendingTargetRef.current = null;
+      return;
+    }
     pendingTargetRef.current = target;
     viewport.scrollTo({ left: target, behavior: reducedMotion ? "auto" : "smooth" });
   };
@@ -171,7 +178,10 @@ export function RecentGallery({ photos }: { photos: PhotoDTO[] }) {
       }
       if (!supportsScrollEnd) {
         window.clearTimeout(settleTimer);
-        settleTimer = window.setTimeout(() => announceSettled(), 160);
+        settleTimer = window.setTimeout(() => {
+          pendingTargetRef.current = null;
+          announceSettled();
+        }, 160);
       }
     };
     const onScrollEnd = () => {
@@ -179,9 +189,15 @@ export function RecentGallery({ photos }: { photos: PhotoDTO[] }) {
       syncUi();
       announceSettled();
     };
+    const onManualPointer = () => {
+      // A native touch/drag cancels any in-flight button target.
+      pendingTargetRef.current = null;
+    };
 
     syncUi();
     viewport.addEventListener("scroll", onScroll, { passive: true });
+    viewport.addEventListener("pointerdown", onManualPointer, { passive: true });
+    viewport.addEventListener("touchstart", onManualPointer, { passive: true });
     if (supportsScrollEnd) {
       viewport.addEventListener("scrollend", onScrollEnd as EventListener);
     }
@@ -199,6 +215,8 @@ export function RecentGallery({ photos }: { photos: PhotoDTO[] }) {
       if (frame) window.cancelAnimationFrame(frame);
       window.clearTimeout(settleTimer);
       viewport.removeEventListener("scroll", onScroll);
+      viewport.removeEventListener("pointerdown", onManualPointer);
+      viewport.removeEventListener("touchstart", onManualPointer);
       if (supportsScrollEnd) viewport.removeEventListener("scrollend", onScrollEnd as EventListener);
       resizeObserver?.disconnect();
       window.removeEventListener("resize", syncUi);

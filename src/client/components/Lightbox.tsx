@@ -66,13 +66,13 @@ interface PinchGesture {
 
 type Gesture = PanGesture | SwipeGesture | PinchGesture;
 
-async function copyLink(): Promise<void> {
+async function copyLink(url: string): Promise<void> {
   if (navigator.clipboard?.writeText) {
-    await navigator.clipboard.writeText(window.location.href);
+    await navigator.clipboard.writeText(url);
     return;
   }
   const input = document.createElement("textarea");
-  input.value = window.location.href;
+  input.value = url;
   input.setAttribute("readonly", "");
   input.style.position = "fixed";
   input.style.opacity = "0";
@@ -216,18 +216,25 @@ export function Lightbox({ photos, index, onClose }: LightboxProps) {
     if (dialog.open) dialog.close();
   }, [open, index, photos.length, resetZoom]);
 
-  // Preload the neighbouring highest-res variants once the user starts looking.
+  // Reset load state only when the viewer opens or the actual photograph changes.
+  // Parent re-renders (e.g. archive refresh) may pass a new `photos` array identity;
+  // resetting on that would hide an already-loaded <img> whose onLoad never fires again.
   useEffect(() => {
     if (!open || !photo) return;
     setImageState("loading");
     setAttempt(0);
     naturalRef.current = { w: 0, h: 0 };
+  }, [open, photo?.id]);
+
+  // Preload the neighbouring highest-res variants once the user starts looking.
+  useEffect(() => {
+    if (!open || !photo) return;
     const neighbours = [photos[current - 1], photos[current + 1]].filter(Boolean);
     const timer = window.setTimeout(() => {
       neighbours.forEach((item) => void preloadImage(item.images.hero, 6500));
     }, 220);
     return () => window.clearTimeout(timer);
-  }, [open, current, photo, photos]);
+  }, [open, current, photo?.id, photos]);
 
   // Native non-passive wheel zoom; prevents page zoom / scroll churn.
   useEffect(() => {
@@ -433,7 +440,7 @@ export function Lightbox({ photos, index, onClose }: LightboxProps) {
         setShareState("shared");
       } else {
         if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(url);
-        else await copyLink();
+        else await copyLink(url);
         setShareState("copied");
       }
     } catch (reason) {

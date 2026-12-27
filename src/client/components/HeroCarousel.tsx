@@ -102,8 +102,18 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-      const target = event.target as HTMLElement | null;
-      if (target?.closest("input, textarea, select, [contenteditable='true']")) return;
+      const target = event.target instanceof Element ? event.target : null;
+      // Never steal arrows from links/inputs, or from interactive controls
+      // outside the carousel (header buttons, skip target, other widgets).
+      if (target?.closest("a[href], input, textarea, select, summary, [contenteditable='true']")) return;
+      if (
+        target &&
+        target !== document.body &&
+        target !== document.documentElement &&
+        !target.closest(".hero")
+      ) {
+        return;
+      }
       if (document.querySelector("dialog[open]")) return;
       const hero = sectionRef.current;
       if (!hero) return;

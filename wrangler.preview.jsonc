@@ -1,8 +1,16 @@
-// READ-ONLY DEMO DEPLOYMENT CONFIG (Cloudflare account: R2 is not enabled yet).
+// COMPATIBILITY DEMO CONFIG for an account where R2 is not enabled yet.
 // This mirror of wrangler.jsonc omits the R2 bucket binding so the D1-backed
 // public archive can be deployed. Uploads / original-file archiving / Studio
 // require the full wrangler.jsonc once R2, Images paid storage and Zero Trust
 // Access have been enabled in the Cloudflare dashboard.
+//
+// WARNING: this file deliberately reuses the SAME Worker `name` ("terra-lens"),
+// SAME D1 database and SAME workers.dev route as wrangler.jsonc. It is NOT an
+// isolated preview environment and it does NOT enforce read-only behaviour in
+// the Worker. `npm run deploy:preview` overwrites the deployed Worker config;
+// never run it against a production Worker or a database holding real data.
+// For a safe preview, change `name`, use a separate D1 database and its own
+// workers.dev subdomain.
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "terra-lens",

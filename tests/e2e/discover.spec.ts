@@ -25,7 +25,9 @@ test.describe("Discovery — command palette and exhibition index", () => {
     await page.locator(".search-panel__input").press("Enter");
     await page.waitForURL("**/photos/ph_heron");
     await expect(page.locator(".artwork__title")).toHaveText("芦苇边的哨兵");
-    await expect(dialog).toHaveCount(0);
+    // The lazy palette stays mounted behind the header so native <dialog>.close() can restore focus.
+    await expect(dialog).toHaveCount(1);
+    await expect(dialog).toHaveJSProperty("open", false);
 
     // History survives reopening and localStorage; a fresh query finds exhibitions and field indexes.
     await page.keyboard.press("Control+k");
@@ -44,19 +46,27 @@ test.describe("Discovery — command palette and exhibition index", () => {
     await page.locator(".search-panel__input").fill("不存在的物种zzz");
     await expect(page.locator(".search-state--empty")).toContainText("没有找到与“不存在的物种zzz”匹配的公开影像");
     await page.keyboard.press("Escape");
-    await expect(dialog).toHaveCount(0);
+    await expect(dialog).toHaveJSProperty("open", false);
     await expect(page.getByRole("button", { name: "搜索影像、物种、地点与摄影师" })).toBeVisible();
   });
 
   test("header search button and backdrop close work; clearing history is real", async ({ page }) => {
     await gotoHome(page);
-    await page.getByRole("button", { name: "搜索影像、物种、地点与摄影师" }).click();
-    await expect(page.locator(".tl-search")).toHaveJSProperty("open", true);
+    const trigger = page.getByRole("button", { name: "搜索影像、物种、地点与摄影师" });
+    const dialog = page.locator(".tl-search");
+    await trigger.click();
+    await expect(dialog).toHaveJSProperty("open", true);
+    await page.locator(".search-panel__close").click();
+    await expect(dialog).toHaveJSProperty("open", false);
+    await expect(trigger).toBeFocused();
+    await trigger.click();
+    await expect(dialog).toHaveJSProperty("open", true);
     await page.keyboard.press("Escape");
-    await expect(page.locator(".tl-search")).toHaveCount(0);
+    await expect(dialog).toHaveJSProperty("open", false);
+    await expect(trigger).toBeFocused();
 
     // Seed a history entry via a completed search then clear it from the palette.
-    await page.keyboard.press("Control+k");
+    await trigger.click();
     await page.locator(".search-panel__input").fill("江栗");
     await expect(page.locator(".search-result").first()).toBeVisible();
     await page.locator(".search-result").first().click();
@@ -67,7 +77,7 @@ test.describe("Discovery — command palette and exhibition index", () => {
     await expect(page.locator(".search-chip")).toHaveCount(0);
     expect(await page.evaluate(() => JSON.parse(window.localStorage.getItem("terra-lens:search-history") ?? "[]"))).toEqual([]);
     await page.mouse.click(8, 8);
-    await expect(page.locator(".tl-search")).toHaveCount(0);
+    await expect(dialog).toHaveJSProperty("open", false);
   });
 
   test("collections index lists every approved exhibition and opens the real exhibition with its plates", async ({

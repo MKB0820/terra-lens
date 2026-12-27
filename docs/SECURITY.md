@@ -34,7 +34,7 @@ D1 / R2 / Images（Cloudflare 第一方存储）
 ### 2.1 Access JWT
 
 - 只从 `Cf-Access-Jwt-Assertion` 请求头读取（生产）；不读取请求体、query、localStorage 里的自报邮箱。
-- `verifyAccessJwt()` 使用远端 JWKS：`<TEAM_DOMAIN>/cdn-cgi/access/certs`，`jose` 内部按 `kid` 匹配并缓存；`jwtVerify` 校验 `issuer === TEAM_DOMAIN`、`audience === POLICY_AUD`、`algorithms: ["RS256"]`、`exp`、`nbf`。
+- `verifyAccessJwt()` 使用远端 JWKS：`<TEAM_DOMAIN>/cdn-cgi/access/certs`，`jose` 内部按 `kid` 匹配并缓存；`jwtVerify` 校验 `issuer === TEAM_DOMAIN`、`audience === POLICY_AUD`、`algorithms: ["RS256"]`、`requiredClaims: ["exp"]`、`exp`、`nbf`；明确拒绝缺少 `exp` 的签名 token。
 - 缺少 `TEAM_DOMAIN` / `POLICY_AUD` 时 fail-closed（503）。
 - 验签失败返回 401 `INVALID_ACCESS_TOKEN`；不会回退成访客继续管理操作。
 - `EMAIL` 统一 `trim().toLowerCase()` 后规范化。
@@ -99,7 +99,7 @@ D1 / R2 / Images（Cloudflare 第一方存储）
 Access 会话 cookie 会随同站请求发送，因此所有状态变更 API 都需要防 CSRF：
 
 - `assertSameOrigin(request)`：
-  - 若存在 `Origin`，它的 host 必须与 `new URL(request.url).host` 完全一致；
+  - 若存在 `Origin`，它的完整 origin（scheme + host + port）必须与 `new URL(request.url).origin` 完全一致；
   - 若 `Sec-Fetch-Site === "cross-site"`，直接 403。
 - 所有 `POST/PATCH/PUT` 的 API 请求体必须是 `application/json`（`readJson` 校验 `Content-Type`，不是 form/text 可伪造的“简单请求”）；`DELETE` 无请求体，但同样经过 Origin/Sec-Fetch-Site 检查。
 - 无 CORS 响应头，不开放跨域读。
@@ -131,7 +131,7 @@ Access 会话 cookie 会随同站请求发送，因此所有状态变更 API 都
 
 - 仅接受 JSON 元数据，字段长度/字符/日期/EXIF 白名单校验；
 - `actor = Access 用户 ?? usr_guest`；`IMAGES.hosted.image(imageId).details()` 必须存在且非 draft；`metadata.ownerId === actor.id`；
-- `image_id` 唯一防重复确认；
+- `image_id` 唯一防重复确认：`INSERT … ON CONFLICT(image_id) DO NOTHING`，0 行变更返回 409 `PHOTO_ALREADY_CONFIRMED`；数据库异常返回 500 `PHOTO_INSERT_FAILED`，不再误报为重复确认；
 - 写入 `status='pending'`、`review_note=NULL`、`reviewed_by=NULL`；
 - `waitUntil` 归档；即使归档失败，照片记录仍有效，`r2_key` 为 NULL 可重试，不会产生假归档标记。
 
@@ -173,3 +173,7 @@ Access 会话 cookie 会随同站请求发送，因此所有状态变更 API 都
 8. **管理员访问撤销**：`DELETE /api/admin/reviewers/:id` 只改 D1；如果被撤销者仍在 Access Allow 策略内，仍可登录 Studio，只是 Worker 会拒绝审核/管理 API。需要同步调整 Access Allow 规则（或使用 IdP Group + SCIM 自动化）。
 9. **CSP `style-src 'unsafe-inline'`**：React 内联样式与 `view-transition-name` 需要；脚本侧没有 `unsafe-inline` / `unsafe-eval`。未来可迁移 nonce/hash 样式，但会显著增加复杂度。
 10. **RAW 原件**：未实现（题面为可选）。不要把它当作已支持；现有白名单明确拒绝 RAW/HEIC。
+11. **兼容预览配置不是隔离环境**：`wrangler.preview.jsonc` 与 `wrangler.jsonc` 共用同名 Worker `terra-lens`、同一个 D1 与 workers.dev 路由，Worker 也没有只读模式；`npm run deploy:preview` 会覆盖同名 Worker 配置。安全预览必须另设 Worker 名称、独立 D1 与独立 workers.dev 子域，不要在含真实数据的实例上运行。
+12. **匿名上传的确认归属**：所有匿名上传的 `metadata.ownerId` 都是 `usr_guest`；`imageId` 高熵且经直传 URL 下发，但任何获得该 `imageId` 与直传 URL 的人理论上可抢先 confirm。彻底绑定需要服务端一次性 nonce 与表结构变更，当前未引入迁移。
+13. **限流位置与 confirm**：Turnstile 与 `UPLOAD_RATE_LIMITER` 仅覆盖 `/api/upload-url`，confirm 没有独立限流；为不改变现有配额/速率语义，本轮未重排顺序或新增限流器。高流量部署建议把边缘限流提前，并为 confirm 增加单独规则。
+14. **预审图片 URL**：Images 直传使用 `requireSignedURLs: false`，预审/未通过图片的投递 URL 一旦被持有即可访问（依赖高熵 imageId，不进入公开 API）。如需严格保密预审素材，应改为签名 URL 并调整客户端展示链路。

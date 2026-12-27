@@ -101,13 +101,13 @@ export function assertSameOrigin(request: Request): void {
   }
   const origin = request.headers.get("origin");
   if (origin) {
-    let originHost = "";
+    let originValue = "";
     try {
-      originHost = new URL(origin).host;
+      originValue = new URL(origin).origin;
     } catch {
       throw new ApiError(403, "INVALID_ORIGIN", "请求来源无效。");
     }
-    if (originHost !== new URL(request.url).host) {
+    if (originValue !== new URL(request.url).origin) {
       throw new ApiError(403, "ORIGIN_MISMATCH", "请求来源与站点不匹配。");
     }
   }
@@ -122,10 +122,7 @@ export async function readJson(request: Request, maxBytes = 64 * 1024): Promise<
   if (Number.isFinite(contentLength) && contentLength > maxBytes) {
     throw new ApiError(413, "PAYLOAD_TOO_LARGE", "请求内容过大。");
   }
-  const raw = await request.text();
-  if (new TextEncoder().encode(raw).byteLength > maxBytes) {
-    throw new ApiError(413, "PAYLOAD_TOO_LARGE", "请求内容过大。");
-  }
+  const raw = await readBoundedText(request, maxBytes);
   if (!raw.trim()) {
     throw new ApiError(400, "INVALID_JSON", "请求体不能为空。");
   }
@@ -139,6 +136,43 @@ export async function readJson(request: Request, maxBytes = 64 * 1024): Promise<
     throw new ApiError(400, "INVALID_BODY", "请求体必须是一个 JSON 对象。");
   }
   return parsed;
+}
+
+/** Read at most `maxBytes` from the stream, never buffering an oversized body. */
+async function readBoundedText(request: Request, maxBytes: number): Promise<string> {
+  const body = request.body;
+  if (!body) return "";
+  const reader = body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value || value.byteLength === 0) continue;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        // Stop reading as soon as the limit is crossed (also protects against
+        // chunked requests with no Content-Length header).
+        await reader.cancel().catch(() => undefined);
+        throw new ApiError(413, "PAYLOAD_TOO_LARGE", "请求内容过大。");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    try {
+      reader.releaseLock();
+    } catch {
+      // The reader may already be released after cancel()/error.
+    }
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(bytes);
 }
 
 export function asRecord(value: unknown): Record<string, unknown> {

@@ -290,27 +290,40 @@ test.describe("Mobile & touch experience", () => {
     const scroller = await viewport.evaluate((el) => ({
       overflowX: getComputedStyle(el).overflowX,
       snap: getComputedStyle(el).scrollSnapType,
+      touchAction: getComputedStyle(el).touchAction,
       scrollWidth: el.scrollWidth,
       clientWidth: el.clientWidth,
     }));
     expect(scroller.overflowX).toBe("auto");
     expect(scroller.snap).toContain("x");
+    // Vertical page scrolling must still start when a finger lands on the strip.
+    expect(scroller.touchAction).toContain("pan-x");
+    expect(scroller.touchAction).toContain("pan-y");
     expect(scroller.scrollWidth).toBeGreaterThan(scroller.clientWidth * 3);
     await expect(page.locator(".recent-gallery__hint--touch")).toBeVisible();
     await expect(page.locator(".recent-gallery__hint--mouse")).toBeHidden();
     await noHorizontalOverflow(page);
 
-    // Native horizontal movement (equivalent to a finger swipe) advances the row and enables Previous.
-    await viewport.evaluate((el) => el.scrollTo({ left: el.clientWidth, behavior: "instant" }));
-    await expect.poll(() => viewport.evaluate((el) => el.scrollLeft)).toBeGreaterThan(150);
     const prev = page.getByRole("button", { name: "向左查看上一张入档影像" });
+    await expect(prev).toHaveAttribute("aria-disabled", "true");
+    // `aria-disabled` keeps the button focusable/activatable via AT; activating it at the start is a no-op.
+    // It must not leave a stale pending target for the next button press after a native swipe.
+    await prev.dispatchEvent("click");
+
+    // Native horizontal movement (equivalent to a finger swipe) followed immediately by Next,
+    // before `scrollend` can clear any state: the initial no-op must not leave a pending target at 0.
+    const afterSwipe = await viewport.evaluate((el) => {
+      el.scrollTo({ left: el.clientWidth, behavior: "instant" });
+      const nativeLeft = el.scrollLeft;
+      document.querySelectorAll<HTMLButtonElement>(".recent-gallery__arrow")[1]?.click();
+      return nativeLeft;
+    });
+    expect(afterSwipe).toBeGreaterThan(150);
+    await expect.poll(() => viewport.evaluate((el) => el.scrollLeft)).toBeGreaterThan(afterSwipe + 20);
     await expect(prev).toHaveAttribute("aria-disabled", "false");
     await expect(page.locator(".recent-card .tl-image.is-loaded").first()).toHaveClass(/is-loaded/);
 
     // The arrow buttons move by one snapped card step toward the right and back toward zero.
-    const afterSwipe = await viewport.evaluate((el) => el.scrollLeft);
-    await page.getByRole("button", { name: "向右查看下一张入档影像" }).click();
-    await expect.poll(() => viewport.evaluate((el) => el.scrollLeft)).toBeGreaterThan(afterSwipe + 20);
     await page.waitForTimeout(500);
     const beforeBack = await viewport.evaluate((el) => el.scrollLeft);
     await prev.click();

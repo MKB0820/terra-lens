@@ -55,7 +55,7 @@
 
 ```text
 terra-lens/
-├─ wrangler.jsonc / wrangler.preview.jsonc   # 完整配置 / 当前账号只读演示配置
+├─ wrangler.jsonc / wrangler.preview.jsonc   # 完整配置 / 无 R2 的兼容部署配置（共享同名 Worker 与 D1，不是隔离预览）
 ├─ package.json / package-lock.json / vite.config.ts / tsconfig*.json
 ├─ index.html                                 # SPA 壳（不预载 Turnstile 脚本）
 ├─ migrations/0001_init.sql                   # D1 全部表、CHECK、外键、索引（本轮未改）
@@ -143,12 +143,12 @@ npm run dev                             # build + 本地 Worker → http://127.0
 |---|---|
 | `npm run dev` | 构建并启动 8788 本地 Worker（`dev:worker` 可不重新构建只启动） |
 | `npm run build` / `npm run typecheck` | `tsc -b` + Vite；类型门禁 |
-| `npm test` | Vitest 单元测试（当前 27） |
-| `npm run test:e2e` | Playwright（独立 test-server 构建/迁移/seed，当前 30） |
+| `npm test` | Vitest 单元测试（当前 32） |
+| `npm run test:e2e` | Playwright（独立 test-server 构建/迁移/seed，当前 45） |
 | `npm run db:migrate:local` / `db:seed:local` / `setup:local` | 本地数据 |
 | `npm run db:migrate:remote` | 远程 D1 迁移（不提供远程 seed 脚本，避免误清生产数据） |
 | `npm run provision:images` | 幂等创建 Images 命名变体（需 Images 权限的 API Token） |
-| `npm run deploy` / `npm run deploy:preview` | 完整配置部署 / 只读演示配置部署 |
+| `npm run deploy` / `npm run deploy:preview` | 完整配置部署 / 无 R2 兼容配置部署（`deploy:preview` 会覆盖同名 Worker `terra-lens` 且共用 D1；仅用于尚无真实数据的演示实例，不是隔离预览） |
 
 ## 5. API 路由（本轮未改）
 
@@ -198,9 +198,9 @@ npm test
 npm run test:e2e
 ```
 
-- **类型检查通过**；**Vitest 27/27 通过**（Worker 原有 21 + 档案模型 6）；**Playwright 43/43 通过**（桌面 37 + 移动 6）。在上一轮覆盖基础上新增：新近入档五张卡片尺寸一致（统一 3:2 画框、同宽同高同顶线）横向排列；鼠标悬停卡片带时上下滚轮只改变横向 `scrollLeft`，到左右尽头也不滚动页面，移出后才恢复页面滚动；箭头逐张步进、焦点在卡片带时的键盘 ←/→/Home/End、`scrollend` 后状态播报、整卡真实作品链接；移动端触摸横向滚动、滚动捕捉与统一尺寸。其余覆盖保留：Hero 自动播放/暂停/键盘/触滑、全站文案浮现与重播、本期展览悬停滚轮卡片、页脚 Canvas 指针场、探索/专题/作品/查看器/搜索/上传/审核/策展回归。
+- **类型检查通过**；**Vitest 32/32 通过**（Worker 26 + 档案模型 6）；**Playwright 45/45 通过**（桌面 39 + 移动 6，约 3.5 分钟）。审查修复轮新增回归：搜索关闭保持挂载与焦点恢复、Hero/本期展览的键盘焦点隔离、查看器分享兜底复制规范作品 URL、新近入档触控方向与旧待定目标、站点配置失败保留；Worker 侧覆盖多 chunk JSON 流、无 `Content-Length` 超限取消、空体/声明超限、完整 Origin 比较、缺少 `exp` 的 JWT。原有覆盖保留：Hero 自动播放/暂停/键盘/触滑、全站文案浮现与重播、本期展览悬停滚轮卡片、页脚 Canvas 指针场、新近入档统一卡片带/滚轮横滚/箭头与触摸、探索/专题/作品/查看器/搜索/上传/审核/策展回归。
 - 项目没有 ESLint/lint 脚本；未执行 lint，亦未新增。
-- 字体子集、性能优化历程、INP 的诚实限制与复现方法见 [docs/REDESIGN.md §7](./docs/REDESIGN.md)。最终构建概览：**Lighthouse 13.9.1 移动端模拟（Slow 4G、4× CPU）Performance / Accessibility / Best Practices / SEO = 100 / 100 / 100 / 100；LCP 1.1s、TBT 60ms、CLS 0、Speed Index 2.2s、传输 1,264 KiB / 25 请求。** 桌面 preset 同样四类 100（LCP 0.4s、TBT 0ms、CLS 0、Speed Index 0.8s、1,732 KiB）。这不是线上真实用户数据；INP 尚无场数据，4× CPU 本地键入搜索峰值 448ms 仍超过 200ms，不能声称低端设备稳定达标。
+- 字体子集、性能优化历程、INP 的诚实限制与复现方法见 [docs/REDESIGN.md §7](./docs/REDESIGN.md)。审查修复后的最终构建概览：**Lighthouse 13.9.1 移动端模拟（Slow 4G、4× CPU）Performance / Accessibility / Best Practices / SEO = 100 / 100 / 100 / 100；LCP 1.1s、TBT 70ms、CLS 0、Speed Index 2.1s、传输 1,264 KiB / 25 请求。** 桌面 preset 同样四类 100（LCP 0.3s、TBT 0ms、CLS 0、Speed Index 0.8s、1,732 KiB / 28 请求）。这不是线上真实用户数据；INP 尚无场数据，4× CPU 本地键入搜索峰值 448ms 仍超过 200ms，不能声称低端设备稳定达标。
 
 测试配置：默认本机 Chrome channel；若使用 Playwright 自带 Chromium，执行 `npx playwright install chromium` 并设置环境变量 `PLAYWRIGHT_CHANNEL=''`（PowerShell `$env:PLAYWRIGHT_CHANNEL=""`）。`npm run test:e2e` 的 webServer 会在 8788 启动独立构建/迁移/seed 的服务；若端口已有服务则复用，建议先关闭预览服务以得到干净演示数据。
 
@@ -224,7 +224,7 @@ wrangler deploy
 
 **Images 质量说明**：命名变体 API 无 `quality` 字段，托管图自动 AVIF/WebP；精确 q=75/82/88 需 `FLEXIBLE_VARIANTS=true node scripts/provision-images.mjs` 并在 `wrangler.jsonc` 设置 `IMAGE_DELIVERY_MODE="flexible"`（URL 形如 `w=400,q=75,fit=scale-down,f=auto`）。
 
-**当前实际线上状态**：此前已部署一个只读演示 Worker `terra-lens`（`https://terra-lens.r6mhh6hkwj.workers.dev`，D1 `terra-lens-db`、演示种子、Turnstile Widget、Static Assets，使用无 R2 绑定的 [`wrangler.preview.jsonc`](./wrangler.preview.jsonc)）。该 Cloudflare 账号尚未开通 R2、Images 付费存储与 Zero Trust Access，因此线上仍为**旧版静态只读演示**；本次重构没有重新部署。账号持有者完成 R2/Images/Zero Trust 开通并回填 `TEAM_DOMAIN`/`POLICY_AUD`/`IMAGES_DELIVERY_BASE`/`BOOTSTRAP_ADMIN_EMAILS` 后，以完整配置 `npm run deploy` 才能启用上传、R2 原图归档、Images 变体与 Studio；仅需更新只读站可用 `npm run deploy:preview`。
+**当前实际线上状态**：此前已部署一个演示 Worker `terra-lens`（`https://terra-lens.r6mhh6hkwj.workers.dev`，D1 `terra-lens-db`、演示种子、Turnstile Widget、Static Assets，使用无 R2 绑定的 [`wrangler.preview.jsonc`](./wrangler.preview.jsonc)）。该 Cloudflare 账号尚未开通 R2、Images 付费存储与 Zero Trust Access，因此线上仍为**旧版静态演示**；本次重构没有重新部署。**注意：`wrangler.preview.jsonc` 与 `wrangler.jsonc` 使用相同的 Worker 名称 `terra-lens` 和同一个 D1 数据库，并不是隔离的预览环境，Worker 也没有只读模式；`npm run deploy:preview` 会覆盖同名 Worker 的配置。** 在共享 D1 中写入真实数据前，请先为预览单独设置 Worker 名称与 D1 数据库。账号持有者完成 R2/Images/Zero Trust 开通并回填 `TEAM_DOMAIN`/`POLICY_AUD`/`IMAGES_DELIVERY_BASE`/`BOOTSTRAP_ADMIN_EMAILS` 后，以完整配置 `npm run deploy` 才能启用上传、R2 原图归档、Images 变体与 Studio；仅在确认是演示实例时使用 `npm run deploy:preview`。
 
 ## 9. 限制、后端诉求与交付对照
 

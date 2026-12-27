@@ -188,6 +188,10 @@ export function WheelExhibitions({ collections }: { collections: ArchiveCollecti
   };
 
   const onViewportKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    // Card links keep their native keyboard behaviour. Arrow/Home/End stepping
+    // only applies while the carousel viewport itself owns focus; otherwise a
+    // slide change would leave focus inside a newly aria-hidden card.
+    if (event.target !== event.currentTarget) return;
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
       event.preventDefault();

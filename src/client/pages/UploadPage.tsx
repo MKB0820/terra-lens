@@ -73,6 +73,9 @@ export function UploadPage() {
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<PhotoDTO | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // Incremented for every accepted file / clear so late Image probes or
+  // createImageBitmap callbacks from an older selection cannot set dimensions.
+  const fileProbeRef = useRef(0);
   const panelRef = useRef<HTMLElement>(null);
   const turnstileRef = useRef<TurnstileHandle>(null);
   const collections = collectionsApi.data?.collections ?? [];
@@ -151,13 +154,15 @@ export function UploadPage() {
     setDimensions(null);
     const objectUrl = URL.createObjectURL(next);
     setPreviewUrl(objectUrl);
+    const probeToken = ++fileProbeRef.current;
 
     // Measuring dimensions only. No resizing, cropping or client-side encoding.
     if (typeof createImageBitmap === "function") {
       createImageBitmap(next)
         .then((bitmap) => {
-          setDimensions({ width: bitmap.width, height: bitmap.height });
+          const measured = { width: bitmap.width, height: bitmap.height };
           bitmap.close();
+          if (fileProbeRef.current === probeToken) setDimensions(measured);
         })
         .catch(() => {
           // Fall through to an <img> probe below.
@@ -166,16 +171,18 @@ export function UploadPage() {
     const probeUrl = URL.createObjectURL(next);
     const probe = new Image();
     probe.onload = () => {
+      URL.revokeObjectURL(probeUrl);
+      if (fileProbeRef.current !== probeToken) return;
       setDimensions((current) =>
         current ?? (probe.naturalWidth ? { width: probe.naturalWidth, height: probe.naturalHeight } : null),
       );
-      URL.revokeObjectURL(probeUrl);
     };
     probe.onerror = () => URL.revokeObjectURL(probeUrl);
     probe.src = probeUrl;
   };
 
   const clearFile = () => {
+    fileProbeRef.current += 1;
     setFile(null);
     setPreviewUrl(null);
     setDimensions(null);
